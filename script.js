@@ -737,6 +737,26 @@ function createExpenseDetailListItem(expense) {
   return itemElement;
 }
 
+// カテゴリ1つ分の「折りたたみ」を作る関数
+// 見出し（summary）に合計金額と件数を表示し、タップすると中身が開く
+function createCategoryGroup(title, expenses) {
+  let total = 0;
+  expenses.forEach(function (expense) {
+    total += expense.amount;
+  });
+
+  const groupElement = document.createElement("details");
+
+  // 編集・削除モードのときは、ボタンが見えるように最初から開いておく
+  groupElement.open = dayDetailEditMode || dayDetailDeleteMode;
+
+  const summaryElement = document.createElement("summary");
+  summaryElement.textContent =
+    title + "　" + total.toLocaleString() + "円（" + expenses.length + "件）";
+  groupElement.appendChild(summaryElement);
+
+  return groupElement;
+}
 
 function showDayDetail(dateString, data) {
   // 別の日付に切り替わったときだけ、編集・削除ボタンの表示状態を初期状態（非表示）に戻す
@@ -754,7 +774,7 @@ function showDayDetail(dateString, data) {
 
   titleElement.textContent = formatDateJapanese(dateString);
 
-  // --- 支出のリストを作る（カテゴリ→内訳の階層で表示する） ---
+    // --- 支出のリストを作る（カテゴリ→内訳の階層で表示する） ---
   expenseContainerElement.innerHTML = "";
 
   const dayExpenses = data.expenses.filter(function (expense) {
@@ -766,23 +786,21 @@ function showDayDetail(dateString, data) {
     emptyMessage.textContent = "この日の支出はありません";
     expenseContainerElement.appendChild(emptyMessage);
   } else {
-    // CATEGORY_MAPに定義されている順番で、カテゴリ（第一階層）ごとにグループ分けする
+    // CATEGORY_MAPの順番で、カテゴリごとにグループ分けする
     for (const categoryMain in CATEGORY_MAP) {
       const itemsInCategory = dayExpenses.filter(function (expense) {
         return expense.categoryMain === categoryMain;
       });
 
-      // このカテゴリに該当する支出が無ければ、見出しごと表示しない
       if (itemsInCategory.length === 0) {
         continue;
       }
 
-      // カテゴリの見出し（第一階層）を追加する
-      const categoryHeadingElement = document.createElement("h4");
-      categoryHeadingElement.textContent = categoryMain;
-      expenseContainerElement.appendChild(categoryHeadingElement);
+      // ★ 見出し(h4)の代わりに、折りたたみを作る
+      const groupElement = createCategoryGroup(categoryMain, itemsInCategory);
+      expenseContainerElement.appendChild(groupElement);
 
-      // 内訳（第二階層）を選んでいない支出は、見出し無しでカテゴリの直下に並べる
+      // 内訳を選んでいない支出は、カテゴリの直下に並べる
       const itemsWithoutSub = itemsInCategory.filter(function (expense) {
         return expense.categorySub === "";
       });
@@ -792,10 +810,10 @@ function showDayDetail(dateString, data) {
         itemsWithoutSub.forEach(function (expense) {
           noSubListElement.appendChild(createExpenseDetailListItem(expense));
         });
-        expenseContainerElement.appendChild(noSubListElement);
+        groupElement.appendChild(noSubListElement); 
       }
 
-      // 内訳（第二階層）ごとにグループ分けする（CATEGORY_MAPの並び順に沿う）
+      // 内訳ごとにグループ分けする
       const subCategoryList = CATEGORY_MAP[categoryMain];
       subCategoryList.forEach(function (categorySub) {
         const itemsInSub = itemsInCategory.filter(function (expense) {
@@ -808,21 +826,18 @@ function showDayDetail(dateString, data) {
 
         const subHeadingElement = document.createElement("h5");
         subHeadingElement.textContent = categorySub;
-        expenseContainerElement.appendChild(subHeadingElement);
+        groupElement.appendChild(subHeadingElement); 
 
         const subListElement = document.createElement("ul");
         itemsInSub.forEach(function (expense) {
           subListElement.appendChild(createExpenseDetailListItem(expense));
         });
-        expenseContainerElement.appendChild(subListElement);
+        groupElement.appendChild(subListElement); 
       });
     }
 
-    // --- 確定支出（家賃・サブスク・ペット保険）から自動生成された支出は、
-    //     CATEGORY_MAPには載っていないカテゴリ名なので、ここで別途表示する ---
-    const recurringOriginCategories = RECURRING_EXPENSE_CATEGORIES;
-
-    recurringOriginCategories.forEach(function (categoryMain) {
+    // 定期支出（家賃・サブスク・保険）はCATEGORY_MAPに無いので、別に表示する
+    RECURRING_EXPENSE_CATEGORIES.forEach(function (categoryMain) {
       const itemsInCategory = dayExpenses.filter(function (expense) {
         return expense.categoryMain === categoryMain;
       });
@@ -831,16 +846,15 @@ function showDayDetail(dateString, data) {
         return;
       }
 
-      const categoryHeadingElement = document.createElement("h4");
-      categoryHeadingElement.textContent = categoryMain + "（定期支出）";
-      expenseContainerElement.appendChild(categoryHeadingElement);
+      // ★ こちらも折りたたみにする
+      const groupElement = createCategoryGroup(categoryMain + "（定期支出）", itemsInCategory);
+      expenseContainerElement.appendChild(groupElement);
 
       const listElement = document.createElement("ul");
-
       itemsInCategory.forEach(function (expense) {
         listElement.appendChild(createExpenseDetailListItem(expense));
       });
-      expenseContainerElement.appendChild(listElement);
+      groupElement.appendChild(listElement); 
     });
   }
 

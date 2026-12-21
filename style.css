@@ -1339,3 +1339,11 @@ input[type="date"] {
   background-color: var(--color-cream-light);
   color: var(--color-brown);
 }
+
+/* 履歴：カテゴリごとの合計の行（タップで開閉） */
+#day-detail-expense-list summary {
+  cursor: pointer;
+  font-weight: bold;
+  padding: 12px 4px;
+  border-bottom: 1px solid #dddddd;
+}
