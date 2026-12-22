@@ -1347,3 +1347,18 @@ input[type="date"] {
   padding: 12px 4px;
   border-bottom: 1px solid #dddddd;
 }
+
+/* 収入日画面：スキップボタン（登録ボタンと同じ大きさにそろえる） */
+#setup-skip-button {
+  font-size: 16px;
+  padding: 12px 20px;
+  cursor: pointer;
+  margin-top: 5px;
+  margin-left: 5px;
+}
+
+/* 収入日画面：残高の説明文 */
+#setup-balance-hint {
+  font-size: 12px;
+  color: #777777;
+}

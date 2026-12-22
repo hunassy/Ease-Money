@@ -17,6 +17,61 @@ const STORAGE_KEY = "easeMoneyData";
 // 別のHTMLファイルには分けず、1つのページの中で表示だけ切り替える方式。
 // ============================================================
 
+// 収入日画面を開くときに、初回用／収入日以降用の見た目に整える関数
+// 入力欄はいったんすべて空にする（前回の入力が残らないようにするため）
+function prepareSetupScreen(data) {
+  const isFirstTime = (data.currentBalance === null);
+
+  const titleElement = document.getElementById("setup-title");
+  const descriptionElement = document.getElementById("setup-description");
+  const hintElement = document.getElementById("setup-balance-hint");
+
+  // 入力欄を空にする
+  document.getElementById("setup-income-amount-input").value = "";
+  document.getElementById("setup-income-type-select").value = "";
+  document.getElementById("setup-balance-input").value = "";
+  document.getElementById("setup-income-date-input").value = "";
+
+  if (isFirstTime) {
+    // 初回：今まで通り「残高・次回収入日」だけ
+    titleElement.textContent = "残高・次回収入日の登録";
+    descriptionElement.textContent = "現在の残高と、次回の収入日を入力してください。";
+    hintElement.textContent = "";
+    document.getElementById("setup-income-fields").style.display = "none";
+    document.getElementById("setup-skip-button").style.display = "none";
+    document.getElementById("setup-received-date-input").value = "";
+  } else {
+    // 収入日以降：収入の入力欄とスキップボタンも表示する
+    titleElement.textContent = "収入日の入力";
+    descriptionElement.textContent = "入った収入と、次回収入日、実際の現在残高を入力してください。";
+    hintElement.textContent =
+      "※現在の残高は、収入が入金済みなら入金後の実際の残高を入力してください。" +
+      "（アプリ上の残高：" + data.currentBalance.toLocaleString() + "円／今回の収入を足す前）";
+    document.getElementById("setup-income-fields").style.display = "block";
+    document.getElementById("setup-skip-button").style.display = "inline";
+
+    // 受け取った日は、予定していた次回収入日をあらかじめ入れておく（無ければ今日）
+    document.getElementById("setup-received-date-input").value =
+      data.nextIncomeDate !== null ? data.nextIncomeDate : getTodayDateString();
+  }
+}
+
+
+// 「収入日を過ぎているのに未入力」のお知らせを、表示するかどうか切り替える関数
+function updateIncomeInputNotice(data) {
+  const noticeElement = document.getElementById("income-input-notice");
+
+  let shouldShow = false;
+  if (data.currentBalance !== null && data.nextIncomeDate !== null) {
+    const today = parseDateString(getTodayDateString());
+    const nextIncome = parseDateString(data.nextIncomeDate);
+    shouldShow = (nextIncome <= today);
+  }
+
+  noticeElement.style.display = shouldShow ? "block" : "none";
+}
+
+
 // 指定した名前の画面だけを表示し、それ以外の画面を隠す関数
 // screenName には "home" "expense" "income" "recurring" "history" "settings" のいずれかを渡す
 function showScreen(screenName) {
@@ -52,6 +107,16 @@ function showScreen(screenName) {
   if (screenName === "balance-adjustment") {
     renderBalanceItemsSummary(loadData());
     updateBalanceItemsTotalPreview();
+  }
+
+  // 収入日画面に切り替わるときは、入力欄を最新の状態に整える
+  if (screenName === "setup") {
+    prepareSetupScreen(loadData());
+  }
+
+  // ホーム画面に切り替わるときは、収入入力のお知らせの表示/非表示を更新する
+  if (screenName === "home") {
+    updateIncomeInputNotice(loadData());
   }
 
   // 画面を切り替えたら、開いていたメニューがあれば自動で閉じる
@@ -2915,11 +2980,8 @@ window.onload = function () {
   const setupSaveButton = document.getElementById("setup-save-button");
 
   setupSaveButton.addEventListener("click", function () {
-    const balanceInput = document.getElementById("setup-balance-input");
-    const incomeDateInput = document.getElementById("setup-income-date-input");
-
-    const balanceInputValue = balanceInput.value;
-    const incomeDateValue = incomeDateInput.value;
+    const balanceInputValue = document.getElementById("setup-balance-input").value;
+    const incomeDateValue = document.getElementById("setup-income-date-input").value;
 
     // 入力チェック①：残高が未入力の場合は止める
     if (balanceInputValue === "") {
@@ -2944,7 +3006,7 @@ window.onload = function () {
     // 最新のデータを読み込み直してから更新する
     const latestData = loadData();
 
-    // latestData.currentBalanceがnull → 初めての登録／それ以外 → 収入日当日の修正
+    // currentBalanceがnull → 初めての登録／それ以外 → 収入日以降の入力
     if (latestData.currentBalance === null) {
 
       // ---------------- 初めての登録（履歴には残さない） ----------------
@@ -2953,22 +3015,60 @@ window.onload = function () {
 
     } else {
 
-      // ---------------- 収入日当日の修正（修正履歴に記録を残す） ----------------
-      const oldBalance = latestData.currentBalance;
+      // ---------------- 収入日以降の入力 ----------------
+      const incomeAmountInput = document.getElementById("setup-income-amount-input");
+      const incomeAmount = Number(incomeAmountInput.value);
+      const incomeType = document.getElementById("setup-income-type-select").value;
+      const receivedDate = document.getElementById("setup-received-date-input").value;
 
-      const newAdjustment = {
-        id: latestData.nextBalanceAdjustmentId,
-        date: getTodayDateString(),
-        oldBalance: oldBalance,
-        newBalance: balanceAmount
-      };
-      latestData.nextBalanceAdjustmentId += 1;
-      latestData.balanceAdjustments.push(newAdjustment);
+      // 入力チェック④：収入の金額
+      if (incomeAmountInput.value === "" || Number.isNaN(incomeAmount) || incomeAmount <= 0) {
+        alert("入った収入の金額は1円以上の数字を入力してください");
+        return;
+      }
+      if (!Number.isInteger(incomeAmount)) {
+        alert("金額は整数で入力してください");
+        return;
+      }
 
+      // 入力チェック⑤：種類・受け取った日
+      if (incomeType === "") {
+        alert("収入の種類を選択してください");
+        return;
+      }
+      if (receivedDate === "") {
+        alert("受け取った日を選択してください");
+        return;
+      }
+
+      // ① 収入として記録して、残高に足す（通常の収入登録と同じ）
+      latestData.incomes.push({
+        id: latestData.nextIncomeId,
+        date: receivedDate,
+        amount: incomeAmount,
+        type: incomeType,
+        memo: ""
+      });
+      latestData.nextIncomeId += 1;
+      latestData.currentBalance = latestData.currentBalance + incomeAmount;
+
+      // ② 入力された実際の残高とズレていれば、その差を「残高修正」の履歴に残す
+      // （ズレが無ければ、修正履歴は作らない）
+      if (latestData.currentBalance !== balanceAmount) {
+        latestData.balanceAdjustments.push({
+          id: latestData.nextBalanceAdjustmentId,
+          date: getTodayDateString(),
+          oldBalance: latestData.currentBalance,
+          newBalance: balanceAmount
+        });
+        latestData.nextBalanceAdjustmentId += 1;
+      }
+
+      // ③ 最終的な残高は、入力された実際の残高にする
       latestData.currentBalance = balanceAmount;
     }
 
-    // 次回収入日は、初めての登録・修正どちらの場合も上書きする
+    // 次回収入日は、初めての登録・収入日以降の入力、どちらの場合も上書きする
     latestData.nextIncomeDate = incomeDateValue;
 
     saveData(latestData);
@@ -2980,10 +3080,17 @@ window.onload = function () {
     updateLivingCostBalanceDisplay(latestData);
     updateEstimatedReviewNotice(latestData);
     renderBalanceAdjustmentList(latestData);
+    renderCalendar(latestData); // 履歴に収入が反映されるように、カレンダーも描き直す
 
     alert("登録しました");
 
     // 登録が終わったら、ホーム画面に切り替える
+    showScreen("home");
+  });
+
+  // --- 「あとで入力する」ボタンが押されたときの処理を登録する ---
+  // 何も保存せず、ホーム画面に進む（ホームに注意文が表示される）
+  document.getElementById("setup-skip-button").addEventListener("click", function () {
     showScreen("home");
   });
 
@@ -3009,17 +3116,9 @@ window.onload = function () {
   }
 
   if (isFirstTime || isIncomeDayOrPast) {
-    // 収入日当日・経過の場合は、今の残高・次回収入日を入力欄にあらかじめ表示しておく
-    // （初めて使うときは、まだ値が無いので空欄のままになる）
-    if (data.currentBalance !== null) {
-      document.getElementById("setup-balance-input").value = data.currentBalance;
-    }
-    if (data.nextIncomeDate !== null) {
-      document.getElementById("setup-income-date-input").value = data.nextIncomeDate;
-    }
     showScreen("setup");
   } else {
     showScreen("home");
   }
-
+  
 };

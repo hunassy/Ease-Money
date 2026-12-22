@@ -54,6 +54,10 @@
         📋 予想支出の見直しに役立つ情報があります（タップで確認）
       </p>
 
+      <!-- 収入日を過ぎているのに、収入・残高が未入力のときだけ表示するお知らせ -->
+      <p id="income-input-notice" class="review-notice" data-screen="setup" style="display:none;">
+        ⚠ 収入日を過ぎています。収入と残高を入力してください（タップで入力）
+      </p>
       <p id="living-cost-balance-message"></p>
 
       <div id="living-cost-balance-details">
@@ -431,13 +435,41 @@
   <div id="screen-setup" class="app-screen">
 
     <section id="setup-section">
-      <h2>残高・次回収入日の登録</h2>
-      <p>現在の残高と、次回の収入日を入力してください。</p>
+      <h2 id="setup-title">残高・次回収入日の登録</h2>
+      <p id="setup-description">現在の残高と、次回の収入日を入力してください。</p>
+
+      <!-- 収入日以降のときだけ表示する、入った収入の入力欄（初回は非表示） -->
+      <div id="setup-income-fields" style="display:none;">
+        <div>
+          <label for="setup-income-amount-input">入った収入の金額：</label>
+          <input type="number" id="setup-income-amount-input" placeholder="金額を入力">
+        </div>
+
+        <div>
+          <label for="setup-income-type-select">種類：</label>
+          <select id="setup-income-type-select">
+            <option value="">選択してください</option>
+            <option value="給与">給与</option>
+            <option value="年金">年金</option>
+            <option value="手当">手当</option>
+            <option value="返金">返金</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="setup-received-date-input">受け取った日：</label>
+          <input type="date" id="setup-received-date-input">
+        </div>
+      </div>
 
       <div>
         <label for="setup-balance-input">現在の残高：</label>
         <input type="number" id="setup-balance-input" placeholder="金額を入力">
       </div>
+
+      <!-- アプリ上の残高などの説明（JSが中身を入れる） -->
+      <p id="setup-balance-hint"></p>
 
       <div>
         <label for="setup-income-date-input">次回収入日：</label>
@@ -445,6 +477,8 @@
       </div>
 
       <button id="setup-save-button">登録</button>
+      <!-- 収入日以降のときだけ表示する（初回は非表示） -->
+      <button id="setup-skip-button" style="display:none;">あとで入力する</button>
     </section>
 
   </div>
